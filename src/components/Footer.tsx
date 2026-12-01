@@ -1,6 +1,7 @@
 import { NavLink, useNavigate } from 'react-router-dom'
 import { HorseshoeLogo } from './Logos'
 import ClemsonCollegeOfEdMark from './ClemsonCollegeOfEdMark'
+import SocialLinks from './SocialLinks'
 
 const links: { label: string; to: string }[] = [
   { label: 'Home', to: '/' },
@@ -27,9 +28,14 @@ export default function Footer() {
                 <div className="text-ink-muted font-headline text-[10px] font-bold tracking-[0.22em] uppercase">Palmetto High School</div>
               </div>
             </NavLink>
-            <p className="text-ink-muted text-xs leading-relaxed max-w-xs">
+            <p className="text-ink-muted text-xs leading-relaxed max-w-xs mb-6">
               A career-focused honors elective building the next generation of athletic leaders through real experience.
             </p>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="red-grad-rule w-6"></div>
+              <span className="font-headline text-[10px] font-bold tracking-[0.22em] uppercase text-ink-secondary">Follow Us</span>
+            </div>
+            <SocialLinks />
           </div>
 
           {/* Nav */}

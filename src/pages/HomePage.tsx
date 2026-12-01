@@ -4,6 +4,7 @@ import { HorseshoeLogo, LeaderInMeLogo } from '../components/Logos'
 import ClemsonCollegeOfEdMark from '../components/ClemsonCollegeOfEdMark'
 import { useScrollReveal } from '../hooks/useScrollReveal'
 import Footer from '../components/Footer'
+import SocialLinks from '../components/SocialLinks'
 
 export default function HomePage() {
   const navigate = useNavigate()
@@ -11,6 +12,7 @@ export default function HomePage() {
   const s2 = useScrollReveal()
   const s4 = useScrollReveal()
   const s5 = useScrollReveal()
+  const s6 = useScrollReveal()
 
   const counterRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -322,6 +324,26 @@ export default function HomePage() {
             <button onClick={() => navigate('/careers')} className="btn btn-outline">
               Explore All Career Pathways →
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* ─── SOCIALS ──────────────────────────────────────────────────────── */}
+      <section className="bg-surface-sunken border-y border-white/[0.06] py-16 md:py-20 px-6" ref={s6}>
+        <div className="max-w-4xl mx-auto text-center">
+          <div className="io-reveal flex items-center justify-center gap-3 mb-5" data-delay="0">
+            <div className="red-grad-rule-center w-10" />
+            <span className="font-headline text-[11px] font-bold tracking-[0.22em] uppercase text-ink-secondary">Follow The Program</span>
+            <div className="red-grad-rule-center w-10" />
+          </div>
+          <h2 className="io-reveal font-headline text-3xl md:text-4xl font-black text-ink-primary mb-4" data-delay="60">
+            See It From The Inside
+          </h2>
+          <p className="io-reveal text-ink-muted text-sm md:text-base max-w-xl mx-auto mb-10" data-delay="120">
+            Game-day coverage, student broadcasts and episodes drop on our channels first.
+          </p>
+          <div className="io-reveal" data-delay="180">
+            <SocialLinks withHandles />
           </div>
         </div>
       </section>
