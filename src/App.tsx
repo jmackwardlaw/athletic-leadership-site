@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom'
 import HomePage from './pages/HomePage'
 import AboutPage from './pages/AboutPage'
 import SALTPage from './pages/SALTPage'
+import ShoePage from './pages/ShoePage'
 import ApplicationPage from './pages/ApplicationPage'
 import CareersPage from './pages/CareersPage'
 import InstructorPage from './pages/InstructorPage'
@@ -35,6 +36,8 @@ export default function App() {
         <Route element={<PublicLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />
+          <Route path="/shoe" element={<ShoePage />} />
+          {/* Kept live for direct links; no longer in the nav. */}
           <Route path="/salt" element={<SALTPage />} />
           <Route path="/careers" element={<CareersPage />} />
           <Route path="/apply" element={<ApplicationPage />} />

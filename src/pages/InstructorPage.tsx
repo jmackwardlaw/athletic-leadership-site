@@ -171,7 +171,7 @@ export default function InstructorPage() {
               <div className="font-headline text-brand-red text-[11px] font-bold tracking-[0.22em] uppercase mb-3">2026–2027</div>
               <h3 className="font-headline text-2xl md:text-3xl font-black mb-3 leading-tight">Interested in Athletic Leadership?</h3>
               <p className="text-ink-secondary leading-relaxed">
-                Applications for the 2026–2027 school year are open. Coach Wardlaw reviews every application personally — selection is based on character, work ethic, and commitment to Palmetto Athletics.
+                Applications for the Spring 2027 term are open. Coach Wardlaw reviews every application personally — selection is based on character, work ethic, and commitment to Palmetto Athletics.
               </p>
             </div>
             <div className="flex flex-col gap-3 flex-shrink-0 w-full md:w-auto">

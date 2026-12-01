@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { HorseshoeLogo } from './Logos'
 import DeadlineBanner from './DeadlineBanner'
+import SocialLinks from './SocialLinks'
 
 const links: { label: string; to: string }[] = [
   { label: 'Home', to: '/' },
   { label: 'About', to: '/about' },
-  { label: 'The SALT', to: '/salt' },
+  { label: 'The Shoe', to: '/shoe' },
   { label: 'Careers', to: '/careers' },
   { label: 'Instructor', to: '/instructor' },
 ]
@@ -67,6 +68,9 @@ export default function Nav() {
             >
               Apply Now
             </button>
+            <div className="ml-3 pl-3 border-l border-white/25">
+              <SocialLinks variant="bar" />
+            </div>
           </div>
 
           <button className="md:hidden text-white p-1" onClick={() => setMenuOpen(!menuOpen)}>
@@ -110,6 +114,9 @@ export default function Nav() {
           >
             Apply Now
           </NavLink>
+          <div className="flex justify-center pt-4">
+            <SocialLinks />
+          </div>
         </div>
       </div>
     </nav>

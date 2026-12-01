@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Footer from '../components/Footer'
-import { isDeadlinePassed, APPLICATION_DEADLINE } from '../components/DeadlineBanner'
+import { isDeadlinePassed, DEADLINE_LABEL_FULL } from '../components/DeadlineBanner'
 
 // ─────────────────────────────────────────────
 // GOOGLE SIGN-IN CONFIGURATION
@@ -379,7 +379,7 @@ export default function ApplicationPage() {
     ev.preventDefault()
     if (isDeadlinePassed() && !hasLateOverride()) {
       setStatus('error')
-      setErrorMsg('Applications are now closed. The deadline was Friday, May 1, 2026.')
+      setErrorMsg(`Applications are now closed. The deadline was ${DEADLINE_LABEL_FULL}.`)
       window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
@@ -461,7 +461,7 @@ export default function ApplicationPage() {
           </div>
           <div className="flex items-center justify-center gap-3 mb-4">
             <div className="w-8 h-0.5 bg-[#d81300]"></div>
-            <span className="text-[#d81300] text-xs font-black tracking-[0.3em] uppercase">Closed for 2026–2027</span>
+            <span className="text-[#d81300] text-xs font-black tracking-[0.3em] uppercase">Closed for Spring Term 2027</span>
             <div className="w-8 h-0.5 bg-[#d81300]"></div>
           </div>
           <h1
@@ -471,20 +471,11 @@ export default function ApplicationPage() {
             Applications<br /><span className="text-[#d81300]">Closed</span>
           </h1>
           <p className="text-gray-400 leading-relaxed mb-3">
-            The application window for the 2026–2027 Athletic Leadership program closed on{' '}
-            <span className="text-white font-bold">
-              {APPLICATION_DEADLINE.toLocaleDateString('en-US', {
-                weekday: 'long',
-                month: 'long',
-                day: 'numeric',
-                year: 'numeric',
-                timeZone: 'America/New_York',
-              })}
-            </span>
-            .
+            The spring term application window for the Athletic Leadership program closed on{' '}
+            <span className="text-white font-bold">{DEADLINE_LABEL_FULL}</span>.
           </p>
           <p className="text-gray-500 text-sm leading-relaxed mb-10 max-w-sm mx-auto">
-            Coach Wardlaw is reviewing submissions now. Selected students will be contacted before the start of the school year. Watch for next year's application window to open in Spring 2027.
+            Coach Wardlaw is reviewing submissions now. Selected students will be contacted before the spring term begins. Applications for the 2027–2028 school year open in April 2027.
           </p>
           <button
             onClick={() => navigate('/')}
@@ -508,7 +499,7 @@ export default function ApplicationPage() {
             Thanks, <span className="text-white font-bold">{form.firstName}</span>. Your application for the Athletic Leadership program has been logged.
           </p>
           <p className="text-gray-500 text-sm leading-relaxed mb-10 max-w-sm mx-auto">
-            Coach Wardlaw reviews all applications personally. Selected students will be contacted before the 2026–2027 school year. Not all applicants will be accepted — admission is based on character, commitment, and fit.
+            Coach Wardlaw reviews all applications personally. Selected students will be contacted before the spring term begins. Not all applicants will be accepted — admission is based on character, commitment, and fit.
           </p>
           <div className="bg-white border border-gray-200 p-5 mb-10 text-left">
             <div className="text-[#d81300] text-xs font-black uppercase tracking-[0.15em] mb-3">Application Summary</div>
@@ -556,7 +547,7 @@ export default function ApplicationPage() {
           <div className="relative max-w-7xl mx-auto">
             <div className="flex items-center gap-3 mb-6">
               <div className="red-grad-rule w-12"></div>
-              <span className="font-headline text-[11px] font-bold tracking-[0.22em] uppercase text-ink-secondary">2026–2027 Enrollment</span>
+              <span className="font-headline text-[11px] font-bold tracking-[0.22em] uppercase text-ink-secondary">Spring Term 2027 Enrollment</span>
             </div>
             <h1 className="font-display text-5xl md:text-6xl font-black leading-[0.95] mb-5">
               Athletic Leadership<br /><span className="red-grad-text">Application</span>
@@ -574,7 +565,7 @@ export default function ApplicationPage() {
             {[
               { icon: <ShieldCheckIcon />, text: 'Reviewed by Coach Wardlaw — not all applicants accepted' },
               { icon: <ClockIcon />, text: 'Plan 20–30 minutes for thoughtful responses' },
-              { icon: <CalendarIcon />, text: '2026–2027 Academic Year' },
+              { icon: <CalendarIcon />, text: 'Spring Term 2027' },
             ].map(({ icon, text }) => (
               <div key={text} className="flex items-center gap-2.5 text-white text-sm font-medium">
                 <span className="text-white/90 flex-shrink-0">{icon}</span>
@@ -640,7 +631,7 @@ export default function ApplicationPage() {
         <div className="relative max-w-7xl mx-auto">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-8 h-0.5 bg-[#d81300]"></div>
-            <span className="text-[#d81300] text-xs font-black tracking-[0.3em] uppercase">2026–2027 Enrollment</span>
+            <span className="text-[#d81300] text-xs font-black tracking-[0.3em] uppercase">Spring Term 2027 Enrollment</span>
           </div>
           <h1 className="text-5xl md:text-6xl font-black mb-4" style={{ fontFamily: "'Racesport', 'Barlow Condensed', sans-serif" }}>
             Athletic Leadership<br /><span className="text-[#d81300]">Application</span>
@@ -658,7 +649,7 @@ export default function ApplicationPage() {
           {[
             { icon: <ShieldCheckIcon />, text: 'Reviewed by Coach Wardlaw — not all applicants accepted' },
             { icon: <ClockIcon />, text: 'Plan 20–30 minutes for thoughtful responses' },
-            { icon: <CalendarIcon />, text: '2026–2027 Academic Year' },
+            { icon: <CalendarIcon />, text: 'Spring Term 2027' },
           ].map(({ icon, text }) => (
             <div key={text} className="flex items-center gap-2.5 text-white text-sm">
               <span className="text-white/90 flex-shrink-0">{icon}</span>
@@ -903,7 +894,7 @@ export default function ApplicationPage() {
               <div className="bg-gray-50 border border-gray-200 p-5 mb-6">
                 <p className="text-gray-600 text-xs leading-relaxed">
                   <strong className="text-gray-800">Important:</strong> Submitting this application does not guarantee admission.
-                  All applications are reviewed by Coach Wardlaw. Selected students will be contacted prior to the 2026–2027 school year.
+                  All applications are reviewed by Coach Wardlaw. Selected students will be contacted prior to the start of the spring term.
                   Enrollment is limited and based on character, commitment, and fit.
                 </p>
               </div>

@@ -23,9 +23,15 @@ const SOCIALS = [
   },
 ]
 
-export default function SocialLinks({ withHandles = false }: { withHandles?: boolean }) {
+// icons: square buttons on dark · cards: button + handle · bar: compact, for the red nav band
+type Variant = 'icons' | 'cards' | 'bar'
+
+export default function SocialLinks({ variant = 'icons' }: { variant?: Variant }) {
+  const cards = variant === 'cards'
+  const bar = variant === 'bar'
+
   return (
-    <div className={withHandles ? 'flex flex-col sm:flex-row gap-3 justify-center' : 'flex items-center gap-2.5'}>
+    <div className={cards ? 'flex flex-col sm:flex-row gap-3 justify-center' : `flex items-center ${bar ? 'gap-1' : 'gap-2.5'}`}>
       {SOCIALS.map(({ name, handle, href, hover, path }) => (
         <a
           key={name}
@@ -33,20 +39,20 @@ export default function SocialLinks({ withHandles = false }: { withHandles?: boo
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`${name} — ${handle}`}
-          className={`group inline-flex items-center gap-3 ${
-            withHandles
-              ? 'card-dark card-lift px-5 py-4 min-w-[14rem]'
-              : ''
-          }`}
+          className={`group inline-flex items-center gap-3 ${cards ? 'card-dark card-lift px-5 py-4 min-w-[14rem]' : ''}`}
         >
           <span
-            className={`flex items-center justify-center w-11 h-11 flex-shrink-0 rounded-token border border-white/10 bg-white/[0.04] text-ink-secondary transition-all duration-200 group-hover:text-white ${hover}`}
+            className={
+              bar
+                ? 'flex items-center justify-center w-8 h-8 flex-shrink-0 rounded-token text-white/75 transition-all duration-200 hover:bg-white/15 group-hover:text-white'
+                : `flex items-center justify-center w-11 h-11 flex-shrink-0 rounded-token border border-white/10 bg-white/[0.04] text-ink-secondary transition-all duration-200 group-hover:text-white ${hover}`
+            }
           >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="w-[18px] h-[18px]">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={bar ? 'w-4 h-4' : 'w-[18px] h-[18px]'}>
               <path d={path} />
             </svg>
           </span>
-          {withHandles && (
+          {cards && (
             <span className="text-left leading-tight">
               <span className="block font-headline text-xs font-bold tracking-[0.14em] uppercase text-ink-primary">{name}</span>
               <span className="block text-ink-muted text-xs">{handle}</span>

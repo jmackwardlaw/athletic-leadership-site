@@ -6,7 +6,7 @@ import SocialLinks from './SocialLinks'
 const links: { label: string; to: string }[] = [
   { label: 'Home', to: '/' },
   { label: 'About', to: '/about' },
-  { label: 'The SALT', to: '/salt' },
+  { label: 'The Shoe', to: '/shoe' },
   { label: 'Careers', to: '/careers' },
   { label: 'Instructor', to: '/instructor' },
   { label: 'Apply', to: '/apply' },

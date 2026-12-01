@@ -1,10 +1,20 @@
 // ─────────────────────────────────────────────
 // Application deadline
 // ─────────────────────────────────────────────
-// Applications close at midnight Eastern at the END of Friday, May 1, 2026
-// (i.e. the instant Saturday May 2 begins).
-// May 2026 is during EDT (Eastern Daylight Time), UTC-4.
-export const APPLICATION_DEADLINE = new Date('2026-05-02T00:00:00-04:00')
+// Spring 2027 term applications close at midnight Eastern at the END of
+// Friday, December 18, 2026 (i.e. the instant Saturday December 19 begins).
+// December 2026 is during EST (Eastern Standard Time), UTC-5.
+// Fall 2027–2028 applications open in April 2027 — move this date then.
+export const APPLICATION_DEADLINE = new Date('2026-12-19T00:00:00-05:00')
+
+// Last day applications are taken: the deadline instant, a moment earlier.
+const closesOn = new Date(APPLICATION_DEADLINE.getTime() - 1)
+const label = (year?: 'numeric') =>
+  closesOn.toLocaleDateString('en-US', {
+    weekday: 'long', month: 'long', day: 'numeric', year, timeZone: 'America/New_York',
+  })
+export const DEADLINE_LABEL = label()            // "Friday, December 18"
+export const DEADLINE_LABEL_FULL = label('numeric') // "Friday, December 18, 2026"
 
 export function isDeadlinePassed(): boolean {
   return Date.now() >= APPLICATION_DEADLINE.getTime()
@@ -39,7 +49,7 @@ export default function DeadlineBanner() {
           <span className="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
         </span>
         <span className="text-[10px] sm:text-xs font-black uppercase tracking-[0.12em] sm:tracking-[0.18em] text-center leading-tight">
-          Applications Close Friday May 1 at Midnight
+          Spring Term Applications Close {DEADLINE_LABEL} at Midnight
           {remaining && (
             <>
               <span className="mx-1.5 sm:mx-2 opacity-60">•</span>

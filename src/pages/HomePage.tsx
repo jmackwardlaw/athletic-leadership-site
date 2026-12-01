@@ -141,6 +141,10 @@ export default function HomePage() {
                   Course Overview →
                 </button>
               </div>
+              <div className="reveal delay-6 flex items-center gap-4 mt-8">
+                <span className="font-headline text-[10px] font-bold tracking-[0.22em] uppercase text-ink-muted">Follow</span>
+                <SocialLinks />
+              </div>
             </div>
 
             {/* Right — partnership badge, baseline-aligned with the buttons */}
@@ -343,7 +347,7 @@ export default function HomePage() {
             Game-day coverage, student broadcasts and episodes drop on our channels first.
           </p>
           <div className="io-reveal" data-delay="180">
-            <SocialLinks withHandles />
+            <SocialLinks variant="cards" />
           </div>
         </div>
       </section>
@@ -373,8 +377,8 @@ export default function HomePage() {
             <button onClick={() => navigate('/apply')} className="btn btn-primary">
               Submit Application
             </button>
-            <button onClick={() => navigate('/salt')} className="btn btn-outline">
-              Meet the Team
+            <button onClick={() => navigate('/shoe')} className="btn btn-outline">
+              Listen to The Shoe
             </button>
           </div>
         </div>
