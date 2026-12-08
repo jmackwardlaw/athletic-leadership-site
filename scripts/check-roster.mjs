@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   enrollmentEnabled,
   isEnrolled,
+  mergeRoster,
   parseEmailList,
 } from '../src/lib/hub/roster.ts'
 
@@ -38,5 +39,31 @@ assert.equal(isEnrolled('a@x.org', []), false)
 
 // A hand-edited console entry with stray case/space still matches.
 assert.equal(isEnrolled('a@x.org', [' A@x.org ']), true)
+
+// ── mergeRoster: the roster table a teacher sees ──────────────
+const acct = (email) => ({ email })
+
+// An enrolled student who has never signed in still gets a row.
+assert.deepEqual(mergeRoster(['a@x.org'], []), [
+  { email: 'a@x.org', account: null, enrolled: true },
+])
+
+// Matching is case/space-insensitive, so a hand-edited entry still pairs up
+// with the account rather than showing twice.
+assert.deepEqual(mergeRoster([' A@x.org '], [acct('a@x.org')]), [
+  { email: 'a@x.org', account: acct('a@x.org'), enrolled: true },
+])
+
+// Someone who signed in without being enrolled is kept, flagged, and sorted
+// after the enrolled students.
+assert.deepEqual(mergeRoster(['a@x.org'], [acct('b@x.org'), acct('a@x.org')]), [
+  { email: 'a@x.org', account: acct('a@x.org'), enrolled: true },
+  { email: 'b@x.org', account: acct('b@x.org'), enrolled: false },
+])
+
+// Duplicates in the stored list collapse to one row.
+assert.deepEqual(mergeRoster(['a@x.org', 'A@x.org'], []), [
+  { email: 'a@x.org', account: null, enrolled: true },
+])
 
 console.log('roster parsing OK')
