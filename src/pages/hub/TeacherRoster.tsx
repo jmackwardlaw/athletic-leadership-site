@@ -5,6 +5,7 @@ import { Download, UserPlus, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useHubData } from '../../context/HubDataContext'
 import {
+  archiveStudent,
   bulkCreateApprovedLogs,
   getAllLogs,
   getEnrolledEmails,
@@ -120,6 +121,33 @@ export default function TeacherRoster() {
       enrolled.filter((e) => e.trim().toLowerCase() !== email),
       `Removed ${email}.`
     )
+  }
+
+  /**
+   * For a student who has left: take the account off every teacher page. The
+   * list block below the table exists to answer "why is this person here?",
+   * and once the answer is "they are not in the class any more" the row should
+   * be gone, not sitting there permanently.
+   */
+  const archive = async (row: Row) => {
+    if (!row.uid) return
+    if (
+      !window.confirm(
+        `Remove ${row.name} from the roster for good?\n\nThey disappear from the roster, the class work day picker and to-do assignment. Hours they already logged stay in the database — this hides the account, it does not delete records.`
+      )
+    )
+      return
+    setSaveError(null)
+    setNotice(null)
+    try {
+      await archiveStudent(row.uid)
+      setStudents((prev) => prev.filter((s) => s.id !== row.uid))
+      setNotice(`${row.name} removed from the roster.`)
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[AL Hub] could not archive student:', err)
+      setSaveError('Could not remove that student — nothing changed. Try again.')
+    }
   }
 
   const rows = useMemo<Row[]>(() => {
@@ -399,7 +427,9 @@ export default function TeacherRoster() {
         </div>
       )}
 
-      {strayRows.length > 0 && <StrayAccounts rows={strayRows} onAdd={addStudents} />}
+      {strayRows.length > 0 && (
+        <StrayAccounts rows={strayRows} onAdd={addStudents} onRemove={archive} />
+      )}
     </div>
   )
 }
@@ -414,9 +444,11 @@ export default function TeacherRoster() {
 function StrayAccounts({
   rows,
   onAdd,
+  onRemove,
 }: {
   rows: Row[]
   onAdd: (raw: string) => Promise<boolean>
+  onRemove: (row: Row) => Promise<void>
 }) {
   return (
     <div className="mt-5 rounded-token border border-white/10 bg-surface-sunken/50 p-4">
@@ -424,9 +456,9 @@ function StrayAccounts({
         Signed in but not on the class list
       </div>
       <p className="mt-1 mb-3 text-xs text-ink-muted">
-        Usually a student who has left the class. Their logged hours are kept,
-        and they lose access the next time they sign in — nothing to do unless
-        one of them belongs in the class.
+        Usually a student who has left the class. They lose access the next time
+        they sign in. Add one back to the class, or remove them for good — their
+        logged hours are kept either way.
       </p>
       <ul className="space-y-2">
         {rows.map((r) => (
@@ -441,12 +473,22 @@ function StrayAccounts({
                 · {r.email} · {hoursLabel(r.approved)} hrs approved
               </span>
             </div>
-            <button
-              onClick={() => onAdd(r.email)}
-              className="btn btn-outline !py-1 !px-3 !text-[11px] shrink-0 whitespace-nowrap"
-            >
-              Add to class
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => onAdd(r.email)}
+                className="btn btn-outline !py-1 !px-3 !text-[11px] whitespace-nowrap"
+              >
+                Add to class
+              </button>
+              <button
+                onClick={() => onRemove(r)}
+                aria-label={`Remove ${r.email} from the roster for good`}
+                title="Remove from the roster for good"
+                className="text-ink-faint hover:text-red-300 p-1"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </li>
         ))}
       </ul>

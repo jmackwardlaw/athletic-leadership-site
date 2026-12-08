@@ -31,9 +31,14 @@ export default function TeacherDashboard() {
           getAllLogs(),
         ])
         if (cancelled) return
+        // Count only current students' logs: a student who has left is hidden
+        // from the roster, so their hours showing up in the all-class total
+        // would be a number the teacher cannot account for anywhere.
+        const current = new Set(students.map((s) => s.id))
+        const mine = (l: { studentUid: string }) => current.has(l.studentUid)
         setStudentCount(students.length)
-        setPendingCount(queue.length)
-        setApprovedTotal(approvedHours(logs))
+        setPendingCount(queue.filter(mine).length)
+        setApprovedTotal(approvedHours(logs.filter(mine)))
       } finally {
         if (!cancelled) setLoading(false)
       }

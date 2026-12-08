@@ -21,6 +21,10 @@ export interface UserProfile {
   // Credential counts, maintained by the teacher on the roster. Absent = 0.
   nfhsModulesComplete?: number
   lrlCredentialsEarned?: number
+  // Set by the teacher for someone who has left: hidden from every teacher
+  // page. Their logs are left alone, so hours are never silently rewritten —
+  // the account is out of sight, not out of the database.
+  archived?: boolean
 }
 
 // settings/config (singleton)

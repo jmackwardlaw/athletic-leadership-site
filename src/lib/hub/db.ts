@@ -70,13 +70,33 @@ export async function getUser(uid: string): Promise<WithId<UserProfile> | null> 
   return snap.exists() ? { id: snap.id, ...(snap.data() as UserProfile) } : null
 }
 
-/** Teacher-only: all students, for the roster. */
+/**
+ * Teacher-only: the students every teacher page works from — roster, class
+ * work day, to-do assignment, dashboard counts. Archived accounts are filtered
+ * here rather than at each call site, so a student who has left disappears
+ * from all of them at once.
+ */
 export async function getStudents(): Promise<WithId<UserProfile>[]> {
   const q = query(collection(db, 'users'), where('role', '==', 'student'))
   const snap = await getDocs(q)
   return snap.docs
     .map((d) => withId<UserProfile>(d))
+    .filter((s) => !s.archived)
     .sort((a, b) => a.displayName.localeCompare(b.displayName))
+}
+
+/**
+ * Hide a student who has left. Not a delete: the rules forbid deleting a user
+ * doc or a log, deliberately, so hours that were approved stay approved and an
+ * export run last term still adds up. Nothing in the app unarchives — a
+ * mistake is one field in the Firestore console.
+ * ponytail: one-way flag; add an Archived list to the roster if it happens often.
+ */
+export async function archiveStudent(uid: string): Promise<void> {
+  await updateDoc(doc(db, 'users', uid), {
+    archived: true,
+    updatedAt: serverTimestamp(),
+  })
 }
 
 /** Teacher-only: the credential counts behind the dashboard rings. */

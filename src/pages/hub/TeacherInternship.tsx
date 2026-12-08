@@ -246,7 +246,11 @@ export default function TeacherInternship() {
 
   const load = async () => {
     const [q, s] = await Promise.all([getApprovalQueue(), getStudents()])
-    setQueue(q)
+    // Drop anything left behind by a student who has left the class: an
+    // unapprovable row from someone no longer on the roster is a permanent
+    // badge on the nav with nothing a teacher can usefully do about it.
+    const current = new Set(s.map((x) => x.id))
+    setQueue(q.filter((l) => current.has(l.studentUid)))
     setStudents(s)
   }
 
