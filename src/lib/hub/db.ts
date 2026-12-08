@@ -23,7 +23,9 @@ import {
 } from 'firebase/firestore'
 import { db } from '../firebase'
 import { progressId } from './progress'
+import { flattenClassLists, readClassLists } from './roster'
 import type {
+  ClassList,
   Course,
   InternshipLog,
   Item,
@@ -50,16 +52,39 @@ export async function getSettings(): Promise<SettingsConfig | null> {
 // server-side; this is the teacher's editor for it. Rules already restrict
 // settings writes to teachers.
 
-export async function getEnrolledEmails(): Promise<string[]> {
+/** The named class lists, plus which one the teacher was last looking at. */
+export async function getClassLists(
+  fallbackLabel?: string
+): Promise<{ lists: ClassList[]; activeListId: string }> {
   const snap = await getDoc(doc(db, 'settings', 'roster'))
-  const emails = snap.exists() ? snap.data().studentEmails : undefined
-  return Array.isArray(emails) ? emails : []
+  const data = snap.exists() ? snap.data() : null
+  const lists = readClassLists(data, fallbackLabel)
+  const stored = data?.activeListId
+  const activeListId =
+    typeof stored === 'string' && lists.some((l) => l.id === stored)
+      ? stored
+      : lists[0].id
+  return { lists, activeListId }
 }
 
-export async function setEnrolledEmails(emails: string[]): Promise<void> {
+/**
+ * Writes the lists AND the flattened studentEmails in one go. The flattened
+ * field is what ensureProfile checks, so keeping it in step here is what lets
+ * the sign-in gate stay a single array the Cloud Function already understands
+ * — no redeploy, and a student on any list keeps access.
+ */
+export async function setClassLists(
+  lists: ClassList[],
+  activeListId: string
+): Promise<void> {
   await setDoc(
     doc(db, 'settings', 'roster'),
-    { studentEmails: emails, updatedAt: serverTimestamp() },
+    {
+      lists,
+      activeListId,
+      studentEmails: flattenClassLists(lists),
+      updatedAt: serverTimestamp(),
+    },
     { merge: true }
   )
 }

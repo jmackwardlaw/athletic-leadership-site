@@ -1,20 +1,25 @@
 // /hub/teacher/roster — the class list. One row per enrolled student, whether
 // or not they have signed in yet, plus approved internship hours and CSV export.
 import { useEffect, useMemo, useState } from 'react'
-import { Download, UserPlus, X } from 'lucide-react'
+import { Download, Plus, UserPlus, X } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { useHubData } from '../../context/HubDataContext'
 import {
   archiveStudent,
   bulkCreateApprovedLogs,
   getAllLogs,
-  getEnrolledEmails,
+  getClassLists,
   getStudents,
-  setEnrolledEmails,
+  setClassLists,
   updateStudentCredentials,
 } from '../../lib/hub/db'
-import { mergeRoster, parseEmailList } from '../../lib/hub/roster'
-import type { InternshipLog, UserProfile, WithId } from '../../lib/hub/types'
+import { flattenClassLists, mergeRoster, parseEmailList } from '../../lib/hub/roster'
+import type {
+  ClassList,
+  InternshipLog,
+  UserProfile,
+  WithId,
+} from '../../lib/hub/types'
 import { dateInputToTimestamp, hoursLabel, todayInput } from '../../lib/hub/format'
 import { EmptyState, PageHeading, inputClass } from '../../components/hub/ui'
 import HubLoading from '../../components/hub/HubLoading'
@@ -37,22 +42,24 @@ export default function TeacherRoster() {
   const [logs, setLogs] = useState<WithId<InternshipLog>[]>([])
   const [loading, setLoading] = useState(true)
   const [saveError, setSaveError] = useState<string | null>(null)
-  const [enrolled, setEnrolled] = useState<string[]>([])
+  const [lists, setLists] = useState<ClassList[]>([])
+  const [activeId, setActiveId] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
       setLoading(true)
-      const [s, l, e] = await Promise.all([
+      const [s, l, r] = await Promise.all([
         getStudents(),
         getAllLogs(),
-        getEnrolledEmails(),
+        getClassLists(),
       ])
       if (!cancelled) {
         setStudents(s)
         setLogs(l)
-        setEnrolled(e)
+        setLists(r.lists)
+        setActiveId(r.activeListId)
         setLoading(false)
       }
     })()
@@ -63,26 +70,98 @@ export default function TeacherRoster() {
 
   const required = settings?.internshipHoursRequired ?? 0
 
+  // getClassLists always returns at least one list, so `active` is only ever
+  // undefined in the frame before the first load lands.
+  const active = lists.find((l) => l.id === activeId) ?? lists[0]
+  const enrolled = active?.studentEmails ?? []
+  // Access is "on any list", so last term's students keep theirs — which is
+  // also why the gate, the strays block and the table read different sets:
+  // the gate and strays use every list, the table only the one on screen.
+  const everyEnrolled = useMemo(() => flattenClassLists(lists), [lists])
+
   /**
-   * The ONLY writer of the enrollment list. It writes first and updates local
+   * The ONLY writer of the class lists. It writes first and updates local
    * state after, so a refused write can never look like a success — the old
    * panel patched state optimistically, which is how an edit could appear to
    * save and then be gone on the next page load.
    */
-  const saveEnrolled = async (next: string[], message: string) => {
+  const saveLists = async (
+    next: ClassList[],
+    nextActiveId: string,
+    message: string | null
+  ) => {
     setSaveError(null)
     setNotice(null)
     try {
-      await setEnrolledEmails(next)
-      setEnrolled(next)
-      setNotice(message)
+      await setClassLists(next, nextActiveId)
+      setLists(next)
+      setActiveId(nextActiveId)
+      if (message) setNotice(message)
       return true
     } catch (err) {
       // eslint-disable-next-line no-console
-      console.error('[AL Hub] could not save enrollment list:', err)
+      console.error('[AL Hub] could not save class lists:', err)
       setSaveError('Could not save the class list — nothing changed. Try again.')
       return false
     }
+  }
+
+  /** Edits the students on the list currently on screen. */
+  const saveEnrolled = async (next: string[], message: string) => {
+    if (!active) return false
+    return saveLists(
+      lists.map((l) =>
+        l.id === active.id ? { ...l, studentEmails: next } : l
+      ),
+      active.id,
+      message
+    )
+  }
+
+  const newList = async () => {
+    const label = window.prompt(
+      'Name the new list — a term, a class period, whatever you call it:',
+      ''
+    )
+    if (label === null || !label.trim()) return
+    const list: ClassList = {
+      // Date-based so two lists made on different machines cannot collide.
+      id: `list-${Date.now()}`,
+      label: label.trim(),
+      studentEmails: [],
+    }
+    await saveLists([...lists, list], list.id, `Created ${list.label}.`)
+  }
+
+  const renameList = async () => {
+    if (!active) return
+    const label = window.prompt('Rename this list:', active.label)
+    if (label === null || !label.trim() || label.trim() === active.label) return
+    await saveLists(
+      lists.map((l) =>
+        l.id === active.id ? { ...l, label: label.trim() } : l
+      ),
+      active.id,
+      `Renamed to ${label.trim()}.`
+    )
+  }
+
+  const deleteList = async () => {
+    if (!active) return
+    if (lists.length === 1) {
+      setSaveError('That is the only list — rename it or empty it instead.')
+      return
+    }
+    if (
+      !window.confirm(
+        `Delete "${active.label}" and its ${active.studentEmails.length} student${
+          active.studentEmails.length === 1 ? '' : 's'
+        }?\n\nAnyone on this list and no other loses access to the hub at their next sign-in. Hours they logged are kept.`
+      )
+    )
+      return
+    const next = lists.filter((l) => l.id !== active.id)
+    await saveLists(next, next[0].id, `Deleted ${active.label}.`)
   }
 
   const addStudents = async (raw: string) => {
@@ -111,9 +190,16 @@ export default function TeacherRoster() {
   }
 
   const removeStudent = async (email: string) => {
+    const elsewhere = lists.some(
+      (l) => l.id !== active?.id && l.studentEmails.includes(email)
+    )
     if (
       !window.confirm(
-        `Remove ${email} from the class list? They lose access to the hub the next time they sign in. Any hours they logged are kept.`
+        `Remove ${email} from ${active?.label ?? 'this list'}?\n\n${
+          elsewhere
+            ? 'They are on another list, so they keep access to the hub.'
+            : 'They lose access to the hub at their next sign-in.'
+        } Hours they logged are kept.`
       )
     )
       return
@@ -160,7 +246,7 @@ export default function TeacherRoster() {
         agg.pending += h
       byStudent.set(log.studentUid, agg)
     }
-    return mergeRoster(enrolled, students)
+    return mergeRoster(everyEnrolled, students)
       .map(({ email, account, enrolled: isEnrolled }) => {
         const agg = (account && byStudent.get(account.id)) ?? {
           approved: 0,
@@ -178,15 +264,20 @@ export default function TeacherRoster() {
         }
       })
       .sort((a, b) => a.name.localeCompare(b.name))
-  }, [students, logs, enrolled])
+  }, [students, logs, enrolled, everyEnrolled])
 
-  // With the gate off nobody is "enrolled", so the table has to keep showing
-  // everyone who has signed in — splitting there would empty it for no reason.
-  // With the gate on, the table IS the class: an account that signed in and is
-  // not on the list is almost always a student who has left, and belongs in a
-  // footnote rather than in the middle of the roster.
-  const gateOn = enrolled.length > 0
-  const tableRows = gateOn ? rows.filter((r) => r.enrolled) : rows
+  // Three different questions, three different sets:
+  //   the table  — who is on the list currently on screen
+  //   the strays — who signed in and is on NO list (a student who has left;
+  //                somebody in another period must not show up here)
+  //   the gate   — every list at once, which is the `enrolled` flag's source
+  // With no lists filled in at all the gate is off, so the table falls back to
+  // everyone who has signed in rather than sitting empty.
+  const gateOn = everyEnrolled.length > 0
+  const onActiveList = new Set(enrolled)
+  const tableRows = gateOn
+    ? rows.filter((r) => onActiveList.has(r.email))
+    : rows
   const strayRows = gateOn ? rows.filter((r) => !r.enrolled) : []
 
   /**
@@ -280,7 +371,7 @@ export default function TeacherRoster() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `internship-hours-${settings?.termLabel || 'export'}.csv`
+    a.download = `${csvFileStem(active?.label)}-hours.csv`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -299,7 +390,20 @@ export default function TeacherRoster() {
         </button>
       </PageHeading>
 
-      <AddStudentForm count={enrolled.length} onAdd={addStudents} />
+      <ListSwitcher
+        lists={lists}
+        activeId={active?.id ?? ''}
+        onSwitch={(id) => saveLists(lists, id, null)}
+        onNew={newList}
+        onRename={renameList}
+        onDelete={deleteList}
+      />
+
+      <AddStudentForm
+        label={active?.label ?? 'this list'}
+        count={enrolled.length}
+        onAdd={addStudents}
+      />
 
       {notice && (
         <div className="mb-5 p-3 bg-green-500/10 border border-green-500/30 text-green-200 text-xs rounded-token">
@@ -315,7 +419,7 @@ export default function TeacherRoster() {
       {!gateOn && (
         <div className="mb-6 rounded-token border border-yellow-500/30 bg-yellow-500/10 p-4 text-sm">
           <span className="font-bold text-yellow-200">
-            The class list is empty
+            Every class list is empty
           </span>
           <span className="text-yellow-200/80">
             {' '}
@@ -497,6 +601,70 @@ function StrayAccounts({
 }
 
 /**
+ * Term / class period switcher. A list is just a named set of emails, so one
+ * control covers "Spring 2026" and "3rd Period" alike rather than making the
+ * teacher model terms and periods as separate things. Switching only changes
+ * what is on screen: everybody on every list keeps access, which is why a
+ * student who finishes in the fall can still log internship hours in March.
+ */
+function ListSwitcher({
+  lists,
+  activeId,
+  onSwitch,
+  onNew,
+  onRename,
+  onDelete,
+}: {
+  lists: ClassList[]
+  activeId: string
+  onSwitch: (id: string) => void
+  onNew: () => void
+  onRename: () => void
+  onDelete: () => void
+}) {
+  return (
+    <div className="mb-5 flex flex-wrap items-center gap-3">
+      <label htmlFor="class-list" className="text-sm font-bold text-ink-primary">
+        Showing
+      </label>
+      <select
+        id="class-list"
+        value={activeId}
+        onChange={(e) => onSwitch(e.target.value)}
+        className={`${inputClass} !w-auto !py-2 min-w-[180px]`}
+      >
+        {lists.map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.label} ({l.studentEmails.length})
+          </option>
+        ))}
+      </select>
+      <button onClick={onNew} className="btn btn-outline !py-1.5 !px-3 !text-xs">
+        <Plus className="w-3.5 h-3.5" /> New list
+      </button>
+      <button onClick={onRename} className="btn btn-outline !py-1.5 !px-3 !text-xs">
+        Rename
+      </button>
+      <button
+        onClick={onDelete}
+        className="btn btn-outline !py-1.5 !px-3 !text-xs !text-red-300 !border-red-500/30"
+      >
+        Delete
+      </button>
+    </div>
+  )
+}
+
+/** "Spring 2026 — 3rd Period" -> "spring-2026-3rd-period", for the CSV name. */
+function csvFileStem(label: string | undefined): string {
+  const slug = (label || 'roster')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+  return slug || 'roster'
+}
+
+/**
  * Add a student by email. One field, one button, saves on submit — the roster
  * row appears straight away, which is the whole point: the old version was a
  * textarea of every email at once behind an "Edit list" toggle, where adding
@@ -507,9 +675,11 @@ function StrayAccounts({
  * semicolons and newlines), so start-of-term bulk entry works here too.
  */
 function AddStudentForm({
+  label,
   count,
   onAdd,
 }: {
+  label: string
   count: number
   onAdd: (raw: string) => Promise<boolean>
 }) {
@@ -549,11 +719,12 @@ function AddStudentForm({
         </button>
       </form>
       <p className="mt-2.5 text-xs text-ink-muted">
-        {count} student{count === 1 ? '' : 's'} on the class list. Only these
-        addresses can sign in — staff always can, so you do not need to add
-        yourself. Paste a whole column from a spreadsheet to add the class at
-        once. An address gets in even if it is not a school account, so you can
-        enrol a transfer student.
+        Adds to <span className="text-ink-secondary">{label}</span>, which has{' '}
+        {count} student{count === 1 ? '' : 's'}. Anyone on any list can sign in
+        — staff always can, so you do not need to add yourself. Paste a whole
+        column from a spreadsheet to add a class at once. An address gets in
+        even if it is not a school account, so you can enrol a transfer
+        student.
       </p>
     </div>
   )

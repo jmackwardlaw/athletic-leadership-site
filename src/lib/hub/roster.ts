@@ -74,3 +74,51 @@ export function mergeRoster<T extends { email: string }>(
   }
   return rows
 }
+
+// ─────────────────────────────────────────────────────────────
+// Named class lists. The stored doc keeps BOTH shapes:
+//
+//   lists[]        — what the teacher edits, one per term or class period
+//   studentEmails  — every address from every list, flattened
+//
+// studentEmails is what ensureProfile reads to decide who may sign in, and it
+// is deliberately left alone: the access rule is "on any list", so flattening
+// on write means the Cloud Function needs no knowledge of lists at all, and a
+// student from last term keeps access without anything being redeployed.
+// ─────────────────────────────────────────────────────────────
+
+/**
+ * Reads the lists out of a settings/roster doc, including the pre-lists shape
+ * where a single studentEmails array WAS the class. That array becomes the
+ * first list rather than being dropped, so the roster survives the upgrade
+ * without the teacher re-entering a class.
+ */
+export function readClassLists(
+  data: { lists?: unknown; studentEmails?: unknown } | null | undefined,
+  fallbackLabel = 'Class list'
+): { id: string; label: string; studentEmails: string[] }[] {
+  const raw = Array.isArray(data?.lists) ? (data!.lists as unknown[]) : null
+  if (raw) {
+    const lists = raw
+      .filter((l): l is Record<string, unknown> => !!l && typeof l === 'object')
+      .map((l, i) => ({
+        id: typeof l.id === 'string' && l.id ? l.id : `list-${i + 1}`,
+        label: typeof l.label === 'string' && l.label ? l.label : `List ${i + 1}`,
+        studentEmails: Array.isArray(l.studentEmails)
+          ? parseEmailList((l.studentEmails as unknown[]).join('\n'))
+          : [],
+      }))
+    if (lists.length > 0) return lists
+  }
+  const legacy = Array.isArray(data?.studentEmails)
+    ? parseEmailList((data!.studentEmails as unknown[]).join('\n'))
+    : []
+  return [{ id: 'list-1', label: fallbackLabel, studentEmails: legacy }]
+}
+
+/** Every address on any list, deduped — the one the sign-in gate reads. */
+export function flattenClassLists(
+  lists: { studentEmails: string[] }[]
+): string[] {
+  return parseEmailList(lists.map((l) => l.studentEmails.join('\n')).join('\n'))
+}

@@ -27,6 +27,18 @@ export interface UserProfile {
   archived?: boolean
 }
 
+/**
+ * One named list of students in settings/roster. A list is whatever the
+ * teacher needs it to be — a term ("Spring 2026"), a class period ("3rd
+ * Period"), both — because one free-text label covers every way a class gets
+ * split, where separate "term" and "period" concepts would not.
+ */
+export interface ClassList {
+  id: string
+  label: string
+  studentEmails: string[]
+}
+
 // settings/config (singleton)
 export interface SettingsConfig {
   activeCourseId: string
