@@ -481,3 +481,28 @@ export async function touchOwnProfile(
     { merge: true }
   )
 }
+
+/**
+ * Teacher-only: write many credential counts at once, from an imported report.
+ *
+ * One batch, so a half-applied import cannot leave the roster disagreeing with
+ * the report the teacher just read on screen.
+ */
+export async function bulkUpdateCredentials(
+  field: 'nfhsModulesComplete' | 'lrlCredentialsEarned',
+  changes: { uid: string; value: number }[]
+): Promise<number> {
+  if (changes.length === 0) return 0
+  if (changes.length > 500) {
+    throw new Error('Too many students for a single batch (max 500).')
+  }
+  const batch = writeBatch(db)
+  for (const { uid, value } of changes) {
+    batch.update(doc(db, 'users', uid), {
+      [field]: Math.max(0, Math.floor(value)),
+      updatedAt: serverTimestamp(),
+    })
+  }
+  await batch.commit()
+  return changes.length
+}

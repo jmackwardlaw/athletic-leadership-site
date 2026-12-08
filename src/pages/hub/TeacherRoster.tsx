@@ -7,6 +7,7 @@ import { useHubData } from '../../context/HubDataContext'
 import {
   archiveStudent,
   bulkCreateApprovedLogs,
+  bulkUpdateCredentials,
   getAllLogs,
   getClassLists,
   getStudents,
@@ -23,6 +24,7 @@ import type {
 import { dateInputToTimestamp, hoursLabel, todayInput } from '../../lib/hub/format'
 import { EmptyState, PageHeading, inputClass } from '../../components/hub/ui'
 import HubLoading from '../../components/hub/HubLoading'
+import ProgressImport from '../../components/hub/ProgressImport'
 
 interface Row {
   uid: string | null // null = enrolled but has never signed in
@@ -341,6 +343,27 @@ export default function TeacherRoster() {
     }
   }
 
+  /** Applies an imported report in one batch, then patches local state so the
+   *  roster shows what was just written without a refetch. */
+  const applyImportedCounts = async (
+    field: 'nfhsModulesComplete' | 'lrlCredentialsEarned',
+    changes: { uid: string; value: number }[]
+  ) => {
+    setSaveError(null)
+    try {
+      await bulkUpdateCredentials(field, changes)
+      const byUid = new Map(changes.map((c) => [c.uid, c.value]))
+      setStudents((prev) =>
+        prev.map((s) => (byUid.has(s.id) ? { ...s, [field]: byUid.get(s.id)! } : s))
+      )
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[AL Hub] could not apply imported counts:', err)
+      setSaveError('Could not save those counts — nothing changed. Try again.')
+      throw err
+    }
+  }
+
   const exportCsv = () => {
     const header = [
       'Name',
@@ -403,6 +426,19 @@ export default function TeacherRoster() {
         label={active?.label ?? 'this list'}
         count={enrolled.length}
         onAdd={addStudents}
+      />
+
+      <ProgressImport
+        students={rows
+          .filter((r) => r.uid)
+          .map((r) => ({
+            uid: r.uid!,
+            email: r.email,
+            name: r.name,
+            nfhs: r.nfhs,
+            lrl: r.lrl,
+          }))}
+        onApply={applyImportedCounts}
       />
 
       {notice && (

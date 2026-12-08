@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Grab Progress — AL Hub</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; padding: 2.5rem 1.25rem; background: #141416; color: #e8e8ea;
+    font: 15px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 42rem; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin: 0 0 .25rem; }
+  h2 { font-size: 1rem; margin: 2rem 0 .5rem; text-transform: uppercase; letter-spacing: .08em; }
+  p, li { color: #b9b9c0; }
+  .lede { margin-top: 0; }
+  .bm {
+    display: inline-block; margin: .5rem 0 1rem; padding: .6rem 1.1rem;
+    background: #c8102e; color: #fff; border-radius: .5rem; font-weight: 700;
+    text-decoration: none; cursor: grab;
+  }
+  ol { padding-left: 1.2rem; }
+  li { margin-bottom: .4rem; }
+  code { background: #232327; padding: .1rem .35rem; border-radius: .25rem; font-size: .9em; }
+  table { border-collapse: collapse; width: 100%; margin-top: .5rem; font-size: .85rem; }
+  th, td { border: 1px solid #333338; padding: .4rem .6rem; text-align: left; }
+  th { background: #1d1d21; }
+  .note { font-size: .85rem; color: #8a8a93; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Grab Progress</h1>
+  <p class="lede">
+    Pulls a completion table off NFHS Learn or Leader in Me so it can be pasted
+    into the hub roster in one go.
+  </p>
+
+  <h2>Install</h2>
+  <p>Drag this button onto your bookmarks bar:</p>
+  <a class="bm" id="bm" href="#">Grab Progress</a>
+  <p class="note">
+    Right-click the bookmarks bar &rarr; Add Page if dragging does not take.
+    It runs only when you click it, only on the page you are looking at, and it
+    sends nothing anywhere — it reads the table already on your screen and hands
+    it back for you to copy.
+  </p>
+
+  <h2>Use</h2>
+  <ol>
+    <li>
+      Sign in to
+      <a href="https://nfhslearn.com/lookup/users">NFHS User Lookup</a>
+      and tick <em>Show my staff members</em>, or open the Leader in Me
+      <em>Modules</em> report.
+    </li>
+    <li>Click <strong>Grab Progress</strong> in your bookmarks bar.</li>
+    <li>Hit <strong>Copy</strong> in the box that appears.</li>
+    <li>
+      In the hub roster, click <strong>Import progress</strong>, paste, check
+      the preview, apply.
+    </li>
+  </ol>
+
+  <h2>Try it first</h2>
+  <p>Click the bookmarklet on this page — it should grab the table below.</p>
+  <table>
+    <thead>
+      <tr><th>Name</th><th>Email</th><th>Course</th><th>Completed</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Sample, Student</td><td>sample@apps.anderson1.org</td><td>Concussion in Sports</td><td>09/19/2026</td></tr>
+      <tr><td>Sample, Student</td><td>sample@apps.anderson1.org</td><td>Heat Illness Prevention</td><td>09/26/2026</td></tr>
+    </tbody>
+  </table>
+</main>
+
+<script>
+// The bookmarklet itself. Kept here as a readable function and turned into the
+// javascript: URL below, so there is one copy to maintain rather than a blob of
+// minified text nobody can safely edit.
+//
+// It deliberately does NOT use the clipboard API: a bookmarklet has no user
+// gesture inside the page, so a silent writeText() is refused by the browser.
+// Showing the text in a selected textarea always works, and has the better
+// property that you can see exactly what is being taken before you take it.
+function grabProgress() {
+  var tables = Array.prototype.slice.call(document.querySelectorAll('table'));
+  if (!tables.length) {
+    alert('No table on this page. Run this on the NFHS User Lookup results (with "Show my staff members" ticked) or the Leader in Me Modules report.');
+    return;
+  }
+  tables.sort(function (a, b) { return b.rows.length - a.rows.length; });
+  var rows = Array.prototype.slice.call(tables[0].rows);
+  var tsv = rows.map(function (r) {
+    return Array.prototype.slice.call(r.cells).map(function (c) {
+      return (c.innerText || '').replace(/[\t\r\n]+/g, ' ').trim();
+    }).join('\t');
+  }).filter(function (line) {
+    return line.replace(/\t/g, '').length > 0;
+  }).join('\n');
+
+  var old = document.getElementById('al-hub-grab');
+  if (old) { old.remove(); }
+
+  var box = document.createElement('div');
+  box.id = 'al-hub-grab';
+  box.setAttribute('style', 'position:fixed;z-index:2147483647;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,92vw);background:#141416;color:#e8e8ea;border:1px solid #3a3a40;border-radius:12px;padding:16px;box-shadow:0 20px 60px rgba(0,0,0,.6);font:14px/1.5 system-ui,sans-serif');
+
+  var title = document.createElement('div');
+  title.textContent = (rows.length - 1) + ' rows grabbed — copy this into the hub roster';
+  title.setAttribute('style', 'font-weight:700;margin-bottom:10px');
+
+  var area = document.createElement('textarea');
+  area.value = tsv;
+  area.setAttribute('style', 'width:100%;height:220px;background:#1d1d21;color:#e8e8ea;border:1px solid #3a3a40;border-radius:8px;padding:10px;font:12px/1.4 ui-monospace,Menlo,monospace;resize:vertical');
+
+  var copy = document.createElement('button');
+  copy.textContent = 'Copy';
+  copy.setAttribute('style', 'margin-top:10px;margin-right:8px;padding:8px 16px;background:#c8102e;color:#fff;border:0;border-radius:8px;font-weight:700;cursor:pointer');
+  copy.onclick = function () {
+    area.select();
+    try { document.execCommand('copy'); copy.textContent = 'Copied'; }
+    catch (e) { copy.textContent = 'Press Cmd/Ctrl+C'; }
+  };
+
+  var close = document.createElement('button');
+  close.textContent = 'Close';
+  close.setAttribute('style', 'margin-top:10px;padding:8px 16px;background:transparent;color:#b9b9c0;border:1px solid #3a3a40;border-radius:8px;cursor:pointer');
+  close.onclick = function () { box.remove(); };
+
+  box.appendChild(title);
+  box.appendChild(area);
+  box.appendChild(copy);
+  box.appendChild(close);
+  document.body.appendChild(box);
+  area.select();
+}
+
+document.getElementById('bm').href =
+  'javascript:' + encodeURIComponent('(' + grabProgress.toString() + ')();void 0');
+</script>
+</body>
+</html>
