@@ -2,8 +2,10 @@
 // or not they have signed in yet, plus approved internship hours and CSV export.
 import { useEffect, useMemo, useState } from 'react'
 import { Download, UserPlus, X } from 'lucide-react'
+import { useAuth } from '../../context/AuthContext'
 import { useHubData } from '../../context/HubDataContext'
 import {
+  bulkCreateApprovedLogs,
   getAllLogs,
   getEnrolledEmails,
   getStudents,
@@ -12,7 +14,7 @@ import {
 } from '../../lib/hub/db'
 import { mergeRoster, parseEmailList } from '../../lib/hub/roster'
 import type { InternshipLog, UserProfile, WithId } from '../../lib/hub/types'
-import { hoursLabel } from '../../lib/hub/format'
+import { dateInputToTimestamp, hoursLabel, todayInput } from '../../lib/hub/format'
 import { EmptyState, PageHeading, inputClass } from '../../components/hub/ui'
 import HubLoading from '../../components/hub/HubLoading'
 
@@ -28,6 +30,7 @@ interface Row {
 }
 
 export default function TeacherRoster() {
+  const { user } = useAuth()
   const { settings } = useHubData()
   const [students, setStudents] = useState<WithId<UserProfile>[]>([])
   const [logs, setLogs] = useState<WithId<InternshipLog>[]>([])
@@ -149,6 +152,56 @@ export default function TeacherRoster() {
       .sort((a, b) => a.name.localeCompare(b.name))
   }, [students, logs, enrolled])
 
+  // With the gate off nobody is "enrolled", so the table has to keep showing
+  // everyone who has signed in — splitting there would empty it for no reason.
+  // With the gate on, the table IS the class: an account that signed in and is
+  // not on the list is almost always a student who has left, and belongs in a
+  // footnote rather than in the middle of the roster.
+  const gateOn = enrolled.length > 0
+  const tableRows = gateOn ? rows.filter((r) => r.enrolled) : rows
+  const strayRows = gateOn ? rows.filter((r) => !r.enrolled) : []
+
+  /**
+   * Typing a new approved total writes ONE adjustment log for the difference,
+   * rather than an override field on the student. The student's hours page,
+   * the dashboard rings and the approval queue all add up the same logs, so an
+   * override would be a second source of truth that quietly disagrees with
+   * them — and the adjustment showing up in the student's own list is the
+   * point: a correction to someone's hours should be visible, not silent.
+   */
+  const saveApprovedHours = async (row: Row, target: number) => {
+    if (!row.uid || !user) return
+    const delta = target - row.approved
+    if (Math.abs(delta) < 0.01) return
+    setSaveError(null)
+    setNotice(null)
+    try {
+      await bulkCreateApprovedLogs(
+        [row.uid],
+        {
+          date: dateInputToTimestamp(todayInput()),
+          hours: delta,
+          site: 'Hours adjustment',
+          supervisorName: user.displayName || 'Coach Wardlaw',
+          supervisorEmail: (user.email || '').toLowerCase(),
+          description: `Total set to ${hoursLabel(target)} (was ${hoursLabel(
+            row.approved
+          )}) by teacher`,
+        },
+        user.uid,
+        'Hours adjustment'
+      )
+      // Re-read rather than patch: the total is a sum of logs, and guessing at
+      // it here is how the cell and the progress bar end up disagreeing.
+      setLogs(await getAllLogs())
+      setNotice(`${row.name}: approved hours set to ${hoursLabel(target)}.`)
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('[AL Hub] could not adjust approved hours:', err)
+      setSaveError('Could not save those hours — nothing changed. Try again.')
+    }
+  }
+
   // Writes the count immediately and patches local state, so the cell does not
   // snap back to the old value while the roster refetch is in flight.
   const saveCount = async (
@@ -180,7 +233,7 @@ export default function TeacherRoster() {
       'NFHS Modules',
       'LiM Credentials',
     ]
-    const lines = rows.map((r) =>
+    const lines = tableRows.map((r) =>
       [
         r.name,
         r.email,
@@ -206,14 +259,12 @@ export default function TeacherRoster() {
 
   if (loading) return <HubLoading />
 
-  const gateOn = enrolled.length > 0
-
   return (
     <div>
       <PageHeading eyebrow="Teacher" title="Roster">
         <button
           onClick={exportCsv}
-          disabled={rows.length === 0}
+          disabled={tableRows.length === 0}
           className="btn btn-outline !py-2 !px-4 !text-xs disabled:opacity-50"
         >
           <Download className="w-4 h-4" /> Export CSV
@@ -246,7 +297,7 @@ export default function TeacherRoster() {
         </div>
       )}
 
-      {rows.length === 0 ? (
+      {tableRows.length === 0 ? (
         <EmptyState>
           Nobody on the roster yet — add a student above to get started.
         </EmptyState>
@@ -266,7 +317,7 @@ export default function TeacherRoster() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
+              {tableRows.map((r) => {
                 const pct =
                   required > 0 ? Math.min(100, Math.round((r.approved / required) * 100)) : 0
                 return (
@@ -276,15 +327,7 @@ export default function TeacherRoster() {
                       <div className="text-xs text-ink-muted">{r.email}</div>
                     </td>
                     <td className="px-4 py-3">
-                      {!r.enrolled ? (
-                        <button
-                          onClick={() => addStudents(r.email)}
-                          className="btn btn-outline !py-1 !px-2.5 !text-[11px] !text-yellow-200 !border-yellow-500/40"
-                          title="Signed in but not on the class list — they lose access next sign-in"
-                        >
-                          Not on list — add
-                        </button>
-                      ) : r.uid ? (
+                      {r.uid ? (
                         <span className="text-xs text-ink-muted">Signed in</span>
                       ) : (
                         <span className="text-xs text-yellow-200">
@@ -292,9 +335,17 @@ export default function TeacherRoster() {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right font-bold">
-                      {hoursLabel(r.approved)}
-                      <span className="text-ink-faint font-normal"> / {hoursLabel(required)}</span>
+                    <td className="px-4 py-3 text-right">
+                      {r.uid ? (
+                        <HoursInput
+                          value={r.approved}
+                          required={required}
+                          onSave={(v) => saveApprovedHours(r, v)}
+                          label={`Approved hours for ${r.name}`}
+                        />
+                      ) : (
+                        <span className="text-ink-faint">—</span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right text-ink-secondary">
                       {hoursLabel(r.pending)}
@@ -347,6 +398,58 @@ export default function TeacherRoster() {
           </table>
         </div>
       )}
+
+      {strayRows.length > 0 && <StrayAccounts rows={strayRows} onAdd={addStudents} />}
+    </div>
+  )
+}
+
+/**
+ * Accounts that signed in but are not on the class list — nearly always a
+ * student who has left. They used to sit in the table with an "add" button
+ * beside them, which read as a chore the teacher had forgotten to do; they are
+ * listed here instead, where the answer to "why is this person here?" is in
+ * the heading and doing nothing is the right move.
+ */
+function StrayAccounts({
+  rows,
+  onAdd,
+}: {
+  rows: Row[]
+  onAdd: (raw: string) => Promise<boolean>
+}) {
+  return (
+    <div className="mt-5 rounded-token border border-white/10 bg-surface-sunken/50 p-4">
+      <div className="text-xs font-bold uppercase tracking-[0.1em] text-ink-muted">
+        Signed in but not on the class list
+      </div>
+      <p className="mt-1 mb-3 text-xs text-ink-muted">
+        Usually a student who has left the class. Their logged hours are kept,
+        and they lose access the next time they sign in — nothing to do unless
+        one of them belongs in the class.
+      </p>
+      <ul className="space-y-2">
+        {rows.map((r) => (
+          <li
+            key={r.email}
+            className="flex flex-wrap items-center justify-between gap-3 text-sm"
+          >
+            <div className="min-w-0">
+              <span className="font-medium">{r.name}</span>
+              <span className="text-xs text-ink-muted">
+                {' '}
+                · {r.email} · {hoursLabel(r.approved)} hrs approved
+              </span>
+            </div>
+            <button
+              onClick={() => onAdd(r.email)}
+              className="btn btn-outline !py-1 !px-3 !text-[11px] shrink-0 whitespace-nowrap"
+            >
+              Add to class
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
@@ -410,6 +513,60 @@ function AddStudentForm({
         once. An address gets in even if it is not a school account, so you can
         enrol a transfer student.
       </p>
+    </div>
+  )
+}
+
+/**
+ * The approved total, editable. Hours come in halves, so this is its own input
+ * rather than CountInput's integers. A blank or nonsense entry snaps back
+ * instead of saving — a stray Delete should not zero out someone's hours.
+ */
+function HoursInput({
+  value,
+  required,
+  onSave,
+  label,
+}: {
+  value: number
+  required: number
+  onSave: (target: number) => void
+  label: string
+}) {
+  const [draft, setDraft] = useState(hoursLabel(value))
+
+  useEffect(() => {
+    setDraft(hoursLabel(value))
+  }, [value])
+
+  const commit = () => {
+    const n = Number(draft)
+    if (draft.trim() === '' || !Number.isFinite(n) || n < 0) {
+      setDraft(hoursLabel(value))
+      return
+    }
+    if (n !== value) onSave(n)
+  }
+
+  return (
+    <div className="flex items-center justify-end gap-1">
+      <input
+        type="number"
+        min={0}
+        step={0.5}
+        inputMode="decimal"
+        aria-label={label}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+        }}
+        className={`${inputClass} !w-20 !px-2 !py-1.5 text-right font-bold`}
+      />
+      <span className="text-xs text-ink-faint whitespace-nowrap">
+        / {hoursLabel(required)}
+      </span>
     </div>
   )
 }
