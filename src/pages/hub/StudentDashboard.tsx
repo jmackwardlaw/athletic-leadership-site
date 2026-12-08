@@ -33,6 +33,26 @@ import {
 } from '../../components/hub/ui'
 import HubLoading from '../../components/hub/HubLoading'
 
+/**
+ * The two outside sites students are sent to constantly. Neither publishes a
+ * stable deep link to its sign-in form, so these point at the front door,
+ * which always has the Sign In button and never 404s. If the class goes
+ * through a district portal (Clever, ClassLink) instead, swap the url here —
+ * that is the only place either address appears.
+ */
+const QUICK_LINKS = [
+  {
+    label: 'NFHS Learn',
+    caption: 'Sign in to take your NFHS modules',
+    url: 'https://nfhslearn.com',
+  },
+  {
+    label: 'Leader in Me',
+    caption: 'Sign in for your micro-credentials',
+    url: 'https://www.leaderinme.org/lim-online/',
+  },
+]
+
 export default function StudentDashboard() {
   const { user } = useAuth()
   const { settings, course, loading: settingsLoading } = useHubData()
@@ -134,19 +154,45 @@ export default function StudentDashboard() {
         </Card>
       </section>
 
-      {/* This Week */}
+      {/* Quick Links — the two sites students are always hunting for. */}
       <section>
-        <SectionTitle>This Week</SectionTitle>
-        {todos.length === 0 ? (
-          <EmptyState>You're all caught up — no to-dos right now.</EmptyState>
-        ) : (
+        <SectionTitle>Quick Links</SectionTitle>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {QUICK_LINKS.map((link) => (
+            <a
+              key={link.url}
+              href={link.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block group"
+            >
+              <Card className="h-full card-lift flex flex-col">
+                <div className="flex items-start justify-between gap-3">
+                  <ExternalLink className="w-5 h-5 text-brand-red shrink-0" />
+                  <ArrowUpRight className="w-4 h-4 text-ink-faint group-hover:text-white transition-colors" />
+                </div>
+                <h3 className="mt-3 font-headline font-black uppercase tracking-[0.04em] text-base">
+                  {link.label}
+                </h3>
+                <p className="mt-1 text-sm text-ink-muted">{link.caption}</p>
+              </Card>
+            </a>
+          ))}
+        </div>
+      </section>
+
+      {/* This Week — only when the teacher has actually assigned something.
+          An empty "you're all caught up" card every day is furniture. */}
+      {todos.length > 0 && (
+        <section>
+          <SectionTitle>This Week</SectionTitle>
           <div className="grid gap-3 sm:grid-cols-2">
             {todos.map((todo) => (
               <TodoCard key={todo.id} todo={todo} />
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {/* Internship Hours widget */}
       <section>
